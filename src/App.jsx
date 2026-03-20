@@ -8,6 +8,7 @@ import Dashboard from './pages/Dashboard';
 import AdminDashboard from './pages/AdminDashboard';
 import Subscribe from './pages/Subscribe';
 import Charities from './pages/Charities';
+import CharityDetail from './pages/CharityDetail';
 import { api } from './lib/api';
 
 function App() {
@@ -66,6 +67,7 @@ function App() {
           <Route path="/admin" element={<AdminDashboard user={user} />} />
           <Route path="/subscribe" element={<Subscribe user={user} setUser={setUser} />} />
           <Route path="/charities" element={<Charities />} />
+          <Route path="/charity/:id" element={<CharityDetail />} />
         </Routes>
       </main>
     </div>

@@ -25,9 +25,46 @@ export const getInitialData = () => {
   ];
 
   const charities = [
-    { id: "c1", name: "Green Fairways Foundation", description: "Supporting young athletes to access premium golf facilities.", event: "Annual Charity Drive - June" },
-    { id: "c2", name: "Tee Off For Tomorrow", description: "Providing scholarships for college golfers.", event: "Masters Weekend Fundraiser" },
-    { id: "c3", name: "Putt For Life", description: "Funding cancer research through the sport we love.", event: "" }
+    {
+      id: "c1",
+      name: "Green Fairways Foundation",
+      description: "Supporting young athletes to access premium golf facilities.",
+      longDescription: "Green Fairways believes that every child, regardless of socio-economic background, deserves the chance to play golf. We provide equipment, elite coaching, and course access to underrepresented youth globally.",
+      category: "Sports",
+      impact: "500+ children supported",
+      image: "https://images.unsplash.com/photo-1593111774240-d5def4078832?auto=format&fit=crop&q=80&w=800",
+      events: ["Annual Charity Drive - June", "Youth Golf Clinic - August"]
+    },
+    {
+      id: "c2",
+      name: "Tee Off For Tomorrow",
+      description: "Providing scholarships for college golfers.",
+      longDescription: "We provide comprehensive college scholarships for exceptional young golfers who demonstrate both athletic talent and academic excellence. Your donation funds their tuition and sports equipment.",
+      category: "Education",
+      impact: "50+ full scholarships awarded",
+      image: "https://images.unsplash.com/photo-1535136104956-611ffc91b8d2?auto=format&fit=crop&q=80&w=800",
+      events: ["Masters Weekend Fundraiser", "Alumni Tournament"]
+    },
+    {
+      id: "c3",
+      name: "Putt For Life",
+      description: "Funding cancer research through the sport we love.",
+      longDescription: "Putt For Life partners with leading medical research organizations to fund breakthrough cancer treatments. Every swing helps us get closer to a cure. We host nationwide tournaments dedicated to fundraising.",
+      category: "Health",
+      impact: "$2M+ raised for research",
+      image: "https://images.unsplash.com/photo-1587304192372-ddce7a86f916?auto=format&fit=crop&q=80&w=800",
+      events: ["Drive Out Cancer Tournament - October"]
+    },
+    {
+      id: "c4",
+      name: "Eco Links",
+      description: "Transforming courses into sustainable, eco habitats.",
+      longDescription: "We work directly with golf course architects and managers to implement sustainable practices, drastically reduce water usage, and promote local wildlife conservation on golf properties.",
+      category: "Environment",
+      impact: "100+ courses certified green",
+      image: "https://images.unsplash.com/photo-1542330952-32a51f0ab95f?auto=format&fit=crop&q=80&w=800",
+      events: ["Green Course Certification Workshop"]
+    }
   ];
 
   const draws = [
@@ -86,7 +123,16 @@ export const api = {
 
   loadData() {
     const stored = localStorage.getItem('mock_db');
-    if (stored) return JSON.parse(stored);
+    if (stored) {
+      const parsed = JSON.parse(stored);
+      // Force sync charities with the new schema in case old structure is in localStorage
+      const initial = getInitialData();
+      if (parsed.charities && !parsed.charities[0].image) {
+        parsed.charities = initial.charities;
+        localStorage.setItem('mock_db', JSON.stringify(parsed));
+      }
+      return parsed;
+    }
     const initial = getInitialData();
     localStorage.setItem('mock_db', JSON.stringify(initial));
     return initial;
