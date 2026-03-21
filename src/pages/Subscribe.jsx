@@ -11,21 +11,24 @@ export default function Subscribe({ user, setUser }) {
     const navigate = useNavigate();
 
     useEffect(() => {
-        setAvailableCharities(api.getCharities());
+        const fetchCharities = async () => {
+            setAvailableCharities(await api.getCharities());
+        };
+        fetchCharities();
         if (user && user.subscription?.status === 'active') {
             navigate('/dashboard');
         }
     }, [user, navigate]);
 
-    const handleSubmit = (e) => {
+    const handleSubmit = async (e) => {
         e.preventDefault();
         if (!user) {
             alert('Please login first to subscribe (Mock validation)');
             navigate('/login');
             return;
         }
-        const updatedUser = api.subscribe(user.id, plan);
-        api.updateCharitySettings(user.id, charity, percentage);
+        const updatedUser = await api.subscribe(user.id, plan);
+        await api.updateCharitySettings(user.id, charity, percentage);
         setUser(updatedUser);
         navigate('/dashboard');
     };

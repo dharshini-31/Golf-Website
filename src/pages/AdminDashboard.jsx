@@ -11,15 +11,18 @@ export default function AdminDashboard({ user }) {
     const [charities, setCharities] = useState([]);
 
     useEffect(() => {
-        setUsers(api.getAllUsers());
-        setDraws(api.getDraws());
-        setCharities(api.getCharities());
+        const fetchA = async () => {
+            setUsers(await api.getAllUsers());
+            setDraws(await api.getDraws());
+            setCharities(await api.getCharities());
+        }
+        fetchA()
     }, []);
 
     if (!user || user.role !== 'admin') return <Navigate to="/login" />;
 
-    const executeDraw = () => {
-        const newDraw = api.runDraw(logic);
+    const executeDraw = async () => {
+        const newDraw = await api.runDraw(logic);
         setDraws([newDraw, ...draws]);
         alert('Draw Executed Successfully. Simulation results updated.');
     };

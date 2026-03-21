@@ -8,9 +8,9 @@ export default function Signup({ onLogin, user }) {
     const [password, setPassword] = useState('');
     const [error, setError] = useState('');
 
-    const handleSignup = (e) => {
+    const handleSignup = async (e) => {
         e.preventDefault();
-        const res = api.registerUser(name, email, password);
+        const res = await api.registerUser(name, email, password);
         if (res.success) {
             onLogin(res.user);
         } else {
@@ -83,12 +83,16 @@ export default function Signup({ onLogin, user }) {
                 </p>
 
                 <button type="submit" className="btn-primary w-full auth-btn">
-                    Create Account
+                    Create Player Account
                 </button>
 
                 <p className="auth-footer text-muted">
-                    Already have an account?{' '}
+                    Already an ImpactGolf member?{' '}
                     <Link to="/login" className="auth-link">Log In</Link>
+                </p>
+
+                <p className="text-center text-xs mt-4 text-emerald-500 font-bold uppercase tracking-wider">
+                    <Link to="/admin-signup" className="hover:text-emerald-400">Register an Organization?</Link>
                 </p>
 
             </form>

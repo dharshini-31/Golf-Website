@@ -7,9 +7,9 @@ export default function Login({ onLogin, user }) {
     const [password, setPassword] = useState('');
     const [error, setError] = useState('');
 
-    const handleLogin = (e) => {
+    const handleLogin = async (e) => {
         e.preventDefault();
-        const res = api.login(email, password);
+        const res = await api.login(email, password);
         if (res.success) {
             onLogin(res.user);
         } else {

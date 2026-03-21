@@ -4,6 +4,7 @@ import Navbar from './components/Navbar';
 import Home from './pages/Home';
 import Login from './pages/Login';
 import Signup from './pages/Signup';
+import AdminSignup from './pages/AdminSignup';
 import Dashboard from './pages/Dashboard';
 import AdminDashboard from './pages/AdminDashboard';
 import Subscribe from './pages/Subscribe';
@@ -17,19 +18,14 @@ function App() {
   const navigate = useNavigate();
 
   useEffect(() => {
-    const checkSession = () => {
+    const checkSession = async () => {
       const session = localStorage.getItem('auth_user');
       if (session) {
-        const { id } = JSON.parse(session);
-        const data = localStorage.getItem('mock_db');
-        if (data) {
-          const db = JSON.parse(data);
-          const found = db.users.find(u => u.id === id);
-          if (found) {
-            setUser(found);
-            setIsHydrated(true);
-            return;
-          }
+        const currentData = await api.getCurrentUser();
+        if (currentData) {
+          setUser(currentData);
+          setIsHydrated(true);
+          return;
         }
       }
       setUser(null);
@@ -63,6 +59,7 @@ function App() {
           <Route path="/" element={<Home />} />
           <Route path="/login" element={<Login onLogin={handleLogin} user={user} />} />
           <Route path="/signup" element={<Signup onLogin={handleLogin} user={user} />} />
+          <Route path="/admin-signup" element={<AdminSignup onLogin={handleLogin} user={user} />} />
           <Route path="/dashboard" element={<Dashboard user={user} setUser={setUser} />} />
           <Route path="/admin" element={<AdminDashboard user={user} />} />
           <Route path="/subscribe" element={<Subscribe user={user} setUser={setUser} />} />

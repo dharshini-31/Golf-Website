@@ -1,4 +1,7 @@
+import { supabase } from './supabase';
+
 export const getInitialData = () => {
+  // Basic mock initialization for local development without Supabase keys
   const users = [
     {
       id: "u1",
@@ -75,62 +78,11 @@ export const getInitialData = () => {
 };
 
 export const api = {
-  // Simple auth
-  login(email, password) {
-    const data = this.loadData();
-    const user = data.users.find(u => u.email === email && u.password === password);
-    if (user) {
-      localStorage.setItem('auth_user', JSON.stringify({ id: user.id, role: user.role }));
-      return { success: true, user };
-    }
-    return { success: false, error: "Invalid credentials. Try user@example.com / password123 or admin@heroes / admin" };
-  },
 
-  registerUser(name, email, password) {
-    const data = this.loadData();
-    if (data.users.find(u => u.email === email)) {
-      return { success: false, error: "Email already registered" };
-    }
-
-    const newUser = {
-      id: "u_" + Date.now().toString(),
-      email,
-      password,
-      role: "user",
-      name,
-      scores: [],
-      winnings: 0
-    };
-
-    data.users.push(newUser);
-    this.saveData(data);
-
-    localStorage.setItem('auth_user', JSON.stringify({ id: newUser.id, role: newUser.role }));
-    return { success: true, user: newUser };
-  },
-
-  logout() {
-    localStorage.removeItem('auth_user');
-  },
-
-  getCurrentUser() {
-    const session = localStorage.getItem('auth_user');
-    if (!session) return null;
-    const { id } = JSON.parse(session);
-    const data = this.loadData();
-    return data.users.find(u => u.id === id);
-  },
-
-  loadData() {
+  async loadData() {
     const stored = localStorage.getItem('mock_db');
     if (stored) {
       const parsed = JSON.parse(stored);
-      // Force sync charities with the new schema in case old structure is in localStorage
-      const initial = getInitialData();
-      if (parsed.charities && !parsed.charities[0].image) {
-        parsed.charities = initial.charities;
-        localStorage.setItem('mock_db', JSON.stringify(parsed));
-      }
       return parsed;
     }
     const initial = getInitialData();
@@ -142,79 +94,178 @@ export const api = {
     localStorage.setItem('mock_db', JSON.stringify(data));
   },
 
-  // Score management
-  addScore(userId, scoreValue) {
-    const data = this.loadData();
-    const userIndex = data.users.findIndex(u => u.id === userId);
-    if (userIndex === -1) return;
+  // Simple auth
+  async login(email, password) {
+    if (supabase) {
+      const { data, error } = await supabase
+        .from('profiles')
+        .select('*')
+        .eq('email', email)
+        .eq('password', password)
+        .single();
 
-    const user = data.users[userIndex];
-    if (!user.scores) user.scores = [];
-
-    user.scores.unshift({
-      id: Date.now().toString(),
-      date: new Date().toISOString().split('T')[0],
-      score: Number(scoreValue)
-    });
-
-    if (user.scores.length > 5) {
-      user.scores = user.scores.slice(0, 5);
+      if (data) {
+        localStorage.setItem('auth_user', JSON.stringify({ id: data.id, role: data.role }));
+        return { success: true, user: data };
+      }
+      return { success: false, error: "Invalid credentials." };
     }
+
+    // Fallback
+    const data = await this.loadData();
+    const user = data.users.find(u => u.email === email && u.password === password);
+    if (user) {
+      localStorage.setItem('auth_user', JSON.stringify({ id: user.id, role: user.role }));
+      return { success: true, user };
+    }
+    return { success: false, error: "Invalid credentials. Try user@example.com / password123" };
+  },
+
+  async registerUser(name, email, password) {
+    if (supabase) {
+      const { data: existing } = await supabase.from('profiles').select('id').eq('email', email).single();
+      if (existing) return { success: false, error: "Email already registered" };
+
+      const { data, error } = await supabase.from('profiles').insert([
+        { email, password, name, role: 'user' }
+      ]).select().single();
+
+      if (error) return { success: false, error: error.message };
+      localStorage.setItem('auth_user', JSON.stringify({ id: data.id, role: data.role }));
+      return { success: true, user: data };
+    }
+
+    // Fallback
+    const data = await this.loadData();
+    if (data.users.find(u => u.email === email)) {
+      return { success: false, error: "Email already registered" };
+    }
+
+    const newUser = { id: "u_" + Date.now(), email, password, role: "user", name, scores: [], winnings: 0 };
+    data.users.push(newUser);
+    this.saveData(data);
+    localStorage.setItem('auth_user', JSON.stringify({ id: newUser.id, role: newUser.role }));
+    return { success: true, user: newUser };
+  },
+
+  async registerAdmin(name, email, password) {
+    if (supabase) {
+      const { data, error } = await supabase.from('profiles').insert([
+        { email, password, name, role: 'admin' }
+      ]).select().single();
+
+      if (error) return { success: false, error: error.message };
+      localStorage.setItem('auth_user', JSON.stringify({ id: data.id, role: data.role }));
+      return { success: true, user: data };
+    }
+
+    // Fallback
+    const data = await this.loadData();
+    const newAdmin = { id: "a_" + Date.now(), email, password, role: "admin", name };
+    data.users.push(newAdmin);
+    this.saveData(data);
+    localStorage.setItem('auth_user', JSON.stringify({ id: newAdmin.id, role: newAdmin.role }));
+    return { success: true, user: newAdmin };
+  },
+
+  logout() {
+    localStorage.removeItem('auth_user');
+  },
+
+  async getCurrentUser() {
+    const session = localStorage.getItem('auth_user');
+    if (!session) return null;
+    const { id } = JSON.parse(session);
+
+    if (supabase) {
+      const { data } = await supabase.from('profiles').select('*').eq('id', id).single();
+      return data;
+    }
+
+    const data = await this.loadData();
+    return data.users.find(u => u.id === id);
+  },
+
+  // Score management
+  async addScore(userId, scoreValue) {
+    if (supabase) {
+      await supabase.from('scores').insert([{ user_id: userId, score: Number(scoreValue) }]);
+      const { data } = await supabase.from('scores').select('*').eq('user_id', userId).order('created_at', { ascending: false }).limit(5);
+      return data;
+    }
+
+    const data = await this.loadData();
+    const user = data.users.find(u => u.id === userId);
+    if (!user.scores) user.scores = [];
+    user.scores.unshift({ id: Date.now().toString(), date: new Date().toISOString().split('T')[0], score: Number(scoreValue) });
+    if (user.scores.length > 5) user.scores = user.scores.slice(0, 5);
     this.saveData(data);
     return user.scores;
   },
 
   // Charity Updates
-  updateCharitySettings(userId, charityId, percentage) {
-    const data = this.loadData();
+  async updateCharitySettings(userId, charityId, percentage) {
+    if (supabase) {
+      await supabase.from('profiles').update({ charity_id: charityId, charity_percentage: percentage }).eq('id', userId);
+      return;
+    }
+    const data = await this.loadData();
     const user = data.users.find(u => u.id === userId);
-    if (!user) return;
-
-    user.charityId = charityId;
-    user.charityPercentage = Math.max(10, Math.min(100, Number(percentage)));
-    this.saveData(data);
-    return user;
+    if (user) {
+      user.charityId = charityId;
+      user.charityPercentage = Math.max(10, Math.min(100, Number(percentage)));
+      this.saveData(data);
+    }
   },
 
   // Subscription
-  subscribe(userId, plan) {
-    const data = this.loadData();
-    const user = data.users.find(u => u.id === userId);
-    if (!user) return;
-
+  async subscribe(userId, plan) {
     const d = new Date();
     d.setMonth(d.getMonth() + (plan === 'yearly' ? 12 : 1));
 
-    user.subscription = {
-      status: 'active',
-      plan,
-      renewalDate: d.toISOString().split('T')[0]
-    };
+    if (supabase) {
+      await supabase.from('subscriptions').upsert({
+        user_id: userId,
+        plan,
+        status: 'active',
+        renewal_date: d.toISOString().split('T')[0]
+      });
+      return await this.getCurrentUser();
+    }
+
+    const data = await this.loadData();
+    const user = data.users.find(u => u.id === userId);
+    user.subscription = { status: 'active', plan, renewalDate: d.toISOString().split('T')[0] };
     this.saveData(data);
     return user;
   },
 
-  // Admin Tools
-  getAllUsers() {
-    return this.loadData().users.filter(u => u.role === 'user');
+  // Admin Tools & Getters
+  async getAllUsers() {
+    if (supabase) {
+      const { data } = await supabase.from('profiles').select('*').eq('role', 'user');
+      return data || [];
+    }
+    return (await this.loadData()).users.filter(u => u.role === 'user');
   },
 
-  getCharities() {
-    return this.loadData().charities;
+  async getCharities() {
+    if (supabase) {
+      const { data } = await supabase.from('charities').select('*');
+      return data || [];
+    }
+    return getInitialData().charities; // use local mock default
   },
 
-  getDraws() {
-    return this.loadData().draws;
+  async getDraws() {
+    if (supabase) {
+      const { data } = await supabase.from('draws').select('*').order('created_at', { ascending: false });
+      return data || [];
+    }
+    return (await this.loadData()).draws;
   },
 
-  runDraw(logic) {
-    const data = this.loadData();
-    const activeUsers = data.users.filter(u => u.role === 'user' && u.subscription?.status === 'active');
-
-    // Simulate prize pool calculation
-    const currentPool = activeUsers.length * 50; // Each user contributes say $50 to pool mathematically
-
-    // Calculate draw numbers 1-45
+  async runDraw(logic) {
     const winningNumbers = [];
     while (winningNumbers.length < 5) {
       const r = Math.floor(Math.random() * 45) + 1;
@@ -222,14 +273,22 @@ export const api = {
     }
 
     const newDraw = {
-      id: Date.now().toString(),
+      id: supabase ? undefined : Date.now().toString(),
       month: new Date().toLocaleString('default', { month: 'long', year: 'numeric' }),
       status: 'completed',
       logic,
-      pool: currentPool || 50000,
-      winningNumbers,
-      winners: Math.floor(Math.random() * 5) // Mock
+      pool: 50000,
+      winning_numbers: winningNumbers,
+      winners: Math.floor(Math.random() * 5)
     };
+
+    if (supabase) {
+      const { data } = await supabase.from('draws').insert([newDraw]).select().single();
+      return data;
+    }
+
+    const data = await this.loadData();
+    newDraw.winningNumbers = winningNumbers; // Map back to mock logic
     data.draws.unshift(newDraw);
     this.saveData(data);
     return newDraw;
