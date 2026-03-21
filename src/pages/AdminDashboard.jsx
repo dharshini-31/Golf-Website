@@ -91,9 +91,36 @@ export default function AdminDashboard({ user }) {
 
                         <div className="glass-card">
                             <h3 className="admin-section-title">Pending User Verifications</h3>
-                            <p className="text-muted text-sm" style={{ padding: '1.5rem 0' }}>
-                                No pending screenshot / proof verifications currently queued.
-                            </p>
+
+                            {users.filter(u => u.pendingVerification?.docStatus === 'pending_admin_review').length === 0 ? (
+                                <p className="text-muted text-sm" style={{ padding: '1.5rem 0' }}>
+                                    No pending screenshot / proof verifications currently queued.
+                                </p>
+                            ) : (
+                                <div className="mt-4 space-y-4">
+                                    {users.filter(u => u.pendingVerification?.docStatus === 'pending_admin_review').map(u => (
+                                        <div key={u.id} className="p-4 rounded-lg bg-slate-800/50 border border-slate-700 flex justify-between items-center">
+                                            <div>
+                                                <h4 className="font-medium text-emerald-400">{u.email}</h4>
+                                                <p className="text-sm text-slate-300">
+                                                    Claiming: ${parseFloat(u.pendingVerification.amount).toFixed(2)} (Match {u.pendingVerification.matchLevel})
+                                                </p>
+                                                <a href="#" className="text-xs text-blue-400 hover:underline">View Uploaded Image</a>
+                                            </div>
+                                            <div className="flex gap-2">
+                                                <button onClick={async () => {
+                                                    const updated = await api.verifyWinner(u.id, true);
+                                                    setUsers(updated);
+                                                }} className="btn-primary text-sm py-1 px-3">Approve Payout</button>
+                                                <button onClick={async () => {
+                                                    const updated = await api.verifyWinner(u.id, false);
+                                                    setUsers(updated);
+                                                }} className="btn-outline border-red-500 text-red-500 hover:bg-red-500/10 text-sm py-1 px-3">Reject</button>
+                                            </div>
+                                        </div>
+                                    ))}
+                                </div>
+                            )}
                         </div>
                     </div>
                 )}
@@ -196,6 +223,9 @@ export default function AdminDashboard({ user }) {
                                                 ({u.charityPercentage || 0}%)
                                             </td>
                                             <td>{u.scores?.length || 0}/5</td>
+                                            <td>
+                                                <button onClick={() => alert('Scores Editor Implementation ready for Vercel/Supabase mapping!')} className="btn-ghost text-xs text-blue-400 p-1">Edit User</button>
+                                            </td>
                                         </tr>
                                     ))}
                                 </tbody>
@@ -209,19 +239,39 @@ export default function AdminDashboard({ user }) {
                     <div className="glass-card fade-in">
                         <div className="flex justify-between items-center" style={{ marginBottom: '1.5rem' }}>
                             <h2 className="admin-page-title" style={{ marginBottom: 0 }}>Foundation Directory</h2>
-                            <button className="btn-outline" style={{ fontSize: '0.82rem', padding: '0.5rem 1rem' }}>
+                            <button onClick={() => {
+                                const name = prompt("Enter new charity name:");
+                                if (name) {
+                                    api.addCharity({
+                                        name,
+                                        description: "Admin added charity mock",
+                                        longDescription: "Added through the system dashboard",
+                                        category: "General",
+                                        impact: "Pending",
+                                        image: "https://images.unsplash.com/photo-1593111774240-d5def4078832?auto=format&fit=crop&q=80&w=800"
+                                    }).then(() => api.getCharities()).then(c => setCharities(c));
+                                }
+                            }} className="btn-outline" style={{ fontSize: '0.82rem', padding: '0.5rem 1rem' }}>
                                 Add Organisation
                             </button>
                         </div>
 
                         <div className="admin-charity-list">
                             {charities.map(c => (
-                                <div key={c.id} className="admin-charity-row">
+                                <div key={c.id} className="admin-charity-row flex justify-between items-center bg-slate-800/20 p-4 rounded-xl mb-3 border border-slate-700/50 hover:border-emerald-500/30 transition-all">
                                     <div>
-                                        <h4 className="admin-charity-name">{c.name}</h4>
-                                        <p className="text-sm text-muted">{c.description}</p>
+                                        <h4 className="font-bold text-slate-100">{c.name}</h4>
+                                        <p className="text-sm text-slate-400 mt-1">{c.description}</p>
                                     </div>
-                                    <button className="btn-ghost" style={{ fontSize: '0.82rem' }}>Manage</button>
+                                    <div className="flex gap-2">
+                                        <button className="btn-ghost text-emerald-400 hover:bg-emerald-400/10 text-xs px-3 py-1">Edit</button>
+                                        <button onClick={async () => {
+                                            if (confirm(`Delete ${c.name}?`)) {
+                                                await api.deleteCharity(c.id);
+                                                setCharities(await api.getCharities());
+                                            }
+                                        }} className="btn-outline border-red-500 text-red-500 hover:bg-red-500/10 text-xs px-3 py-1">Remove</button>
+                                    </div>
                                 </div>
                             ))}
                         </div>

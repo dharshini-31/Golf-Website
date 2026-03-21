@@ -1,7 +1,8 @@
 import { useState, useEffect } from 'react';
 import { Navigate } from 'react-router-dom';
-import { Activity, Trophy, CalendarDays, DollarSign, Heart } from 'lucide-react';
+import { Activity, Trophy, CalendarDays, DollarSign, Heart, UploadCloud, AlertCircle } from 'lucide-react';
 import { api } from '../lib/api';
+import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer } from 'recharts';
 
 export default function Dashboard({ user, setUser }) {
     const [scoreInput, setScoreInput] = useState('');
@@ -33,8 +34,39 @@ export default function Dashboard({ user, setUser }) {
         if (user) fetchC();
     }, [user]);
 
+    const handleUploadProof = async () => {
+        const u = await api.uploadProof(user.id, "mock_file.png");
+        setUser(u);
+    };
+
     return (
         <div className="container p-8 fade-in">
+
+            {user.pendingVerification && (
+                <div className={`mb-8 p-4 rounded-xl flex items-center justify-between border ${user.pendingVerification.docStatus === 'awaiting_upload'
+                        ? 'border-emerald-500/50 bg-emerald-500/10'
+                        : user.pendingVerification.docStatus === 'rejected'
+                            ? 'border-red-500/50 bg-red-500/10'
+                            : 'border-blue-500/50 bg-blue-500/10'
+                    }`}>
+                    <div>
+                        <h4 className="font-bold flex gap-2 items-center text-lg">
+                            <Trophy className="text-yellow-400" />
+                            Match {user.pendingVerification.matchLevel} Winner!
+                        </h4>
+                        <p className="text-slate-300 text-sm mt-1">
+                            {user.pendingVerification.docStatus === 'awaiting_upload' && `You have won $${parseFloat(user.pendingVerification.amount).toFixed(2)}. Please upload a screenshot of your official golf club app to verify.`}
+                            {user.pendingVerification.docStatus === 'pending_admin_review' && `Your uploaded proof is currently under review by an Admin.`}
+                            {user.pendingVerification.docStatus === 'rejected' && `Your proof was rejected. Please contact support or re-upload.`}
+                        </p>
+                    </div>
+                    {(user.pendingVerification.docStatus === 'awaiting_upload' || user.pendingVerification.docStatus === 'rejected') && (
+                        <button onClick={handleUploadProof} className="btn-primary flex items-center gap-2 shadow-lg shadow-emerald-500/20">
+                            <UploadCloud size={18} /> Upload Proof
+                        </button>
+                    )}
+                </div>
+            )}
 
             {/* ── Header ─────────────────────────────────────── */}
             <div className="db-header flex justify-between items-center mb-8">
@@ -141,6 +173,20 @@ export default function Dashboard({ user, setUser }) {
                     ) : (
                         <div className="badge badge-warning db-status-badge">
                             Pending: {5 - scores.length} score{5 - scores.length !== 1 ? 's' : ''} required
+                        </div>
+                    )}
+
+                    {/* SCORE CHART BONUS PRD */}
+                    {scores.length > 1 && (
+                        <div className="mt-8 w-full h-40">
+                            <ResponsiveContainer width="100%" height="100%">
+                                <LineChart data={[...scores].reverse()}>
+                                    <XAxis dataKey="date" hide />
+                                    <YAxis domain={['dataMin - 5', 'dataMax + 5']} hide />
+                                    <Tooltip contentStyle={{ backgroundColor: 'rgba(15, 23, 42, 0.9)', border: 'none', borderRadius: '8px' }} />
+                                    <Line type="monotone" dataKey="score" stroke="#10b981" strokeWidth={3} dot={{ r: 4, fill: '#10b981' }} />
+                                </LineChart>
+                            </ResponsiveContainer>
                         </div>
                     )}
                 </div>
